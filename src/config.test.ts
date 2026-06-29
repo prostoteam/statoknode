@@ -5,8 +5,8 @@ import { endpointFromHost, applyDefaults } from "./config.js";
 import { HTTPTransport } from "./transport.js";
 
 test("endpointFromHost appends ingest path", () => {
-  assert.equal(endpointFromHost("statok.dev0101.xyz"), "https://statok.dev0101.xyz/api/i/batch");
-  assert.equal(endpointFromHost("https://statok.dev0101.xyz"), "https://statok.dev0101.xyz/api/i/batch");
+  assert.equal(endpointFromHost("prostometrics.ru"), "https://prostometrics.ru/api/i/batch");
+  assert.equal(endpointFromHost("https://prostometrics.ru"), "https://prostometrics.ru/api/i/batch");
   assert.equal(endpointFromHost("http://localhost:8085"), "http://localhost:8085/api/i/batch");
   assert.equal(endpointFromHost("https://collector.example.com/api/i/batch"), "https://collector.example.com/api/i/batch");
 });
