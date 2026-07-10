@@ -1,6 +1,6 @@
 {
   "name": "@prostoteam/statoknode",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "Lightweight, non-blocking Node.js client for emitting Statok metrics.",
   "type": "module",
   "main": "./dist-cjs/index.js",

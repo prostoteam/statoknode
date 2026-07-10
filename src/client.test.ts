@@ -139,8 +139,19 @@ test("client drops silently when queue is full", async () => {
   const transport = new MemoryTransport();
   const client = new Client("api", { transport, logger: { printf() {} } });
   for (let i = 0; i < 70_000; i += 1) {
-    client.value("load", i);
+    client.count("requests", 1);
   }
   assert.ok(client.dropped() > 0);
+  await client.close();
+});
+
+test("client skips sparse values before queueing when the limiter rejects", async () => {
+  const transport = new MemoryTransport();
+  const client = new Client("api", { transport, logger: { printf() {} } });
+  const internals = client as unknown as { valueRateLimiter: { allow(): boolean }; queue: { length: number } };
+  internals.valueRateLimiter = { allow: () => false };
+
+  client.valueSparse("load", 1, "host=example");
+  assert.equal(internals.queue.length, 0);
   await client.close();
 });

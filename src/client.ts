@@ -24,6 +24,7 @@ import { RingBuffer } from "./ring-buffer.js";
 import { seriesKey } from "./series.js";
 import { log } from "./transport.js";
 import { canonicalUniqueID } from "./unique-id.js";
+import { ValueRateLimiter } from "./value-rate-limiter.js";
 
 export interface CloseOptions {
   signal?: AbortSignal;
@@ -39,6 +40,7 @@ export class Client {
   private readonly queue = new RingBuffer<Event>(DEFAULT_QUEUE_SIZE);
   private readonly retryQueue: RetryBatch[] = [];
   private readonly totals = new Map<string, number>();
+  private readonly valueRateLimiter = new ValueRateLimiter();
   private readonly config: ResolvedConfig;
   private readonly batchSession = Date.now().toString(36);
   private batchSeq = 0;
@@ -92,6 +94,9 @@ export class Client {
   }
 
   value(metric: string, value: number, ...labels: string[]): void {
+    if (!this.allowValue(metric)) {
+      return;
+    }
     this.enqueue("value", metric, value, labels);
   }
 
@@ -100,7 +105,7 @@ export class Client {
   }
 
   valueSparse(metric: string, value: number, ...labels: string[]): void {
-    if (metric === "") {
+    if (!this.allowValue(metric)) {
       return;
     }
     this.enqueue("value", metric, value, [...labels, label(META_LABEL_FILL_MODE, META_FILL_MODE_CARRY)]);
@@ -133,6 +138,14 @@ export class Client {
 
   async Close(options: CloseOptions = {}): Promise<void> {
     await this.close(options);
+  }
+
+  // Check the value limit before ValueSparse creates its additional label array.
+  private allowValue(metric: string): boolean {
+    if (metric === "" || this.closed || this.closing || this.stopSending) {
+      return false;
+    }
+    return this.valueRateLimiter.allow();
   }
 
   private enqueue(type: Event["type"], metric: string, value: number, labels: readonly string[], uniqueID?: string): void {

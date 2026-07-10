@@ -33,6 +33,8 @@ await client.close();
 - Metric calls never perform network I/O and never return promises.
 - Metric calls catch internal errors and do not throw into the application.
 - Events enter a bounded in-memory queue; when the queue is full, new events are dropped silently.
+- Each client forwards at most 20,000 `value`/`valueSparse` samples per wall-clock second. Later value samples in that
+  second are silently ignored before queueing; counter and unique events are unaffected.
 - Batches, retry memory, counter aggregation, dictionary size, and `total` series memory are capped internally.
 - Timers are `unref()`ed so the client does not keep a Node process alive by itself.
 - Transport failures are isolated to the background worker and logged through the configured logger.
