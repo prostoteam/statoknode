@@ -11,13 +11,11 @@ import {
   DEFAULT_RETRY_MAX_ATTEMPTS,
   DEFAULT_RETRY_MAX_DELAY_MS,
   DEFAULT_RETRY_QUEUE_SIZE,
-  META_FILL_MODE_CARRY,
-  META_LABEL_FILL_MODE,
 } from "./constants.js";
 import { applyDefaults, type Config, type ResolvedConfig } from "./config.js";
 import { HTTPTransportError, isStopIngestError } from "./errors.js";
 import { BatchBuilder } from "./batch-builder.js";
-import { hasWorkloadLabel, label, normalizeLabels } from "./labels.js";
+import { hasWorkloadLabel, normalizeLabels } from "./labels.js";
 import type { Event, Payload } from "./payload.js";
 import { payloadIsEmpty } from "./payload.js";
 import { RingBuffer } from "./ring-buffer.js";
@@ -57,7 +55,7 @@ export class Client {
   constructor(private readonly workload: string, private readonly rawConfig: Config = {}) {
     this.config = applyDefaults(this.workload, this.rawConfig);
     if (this.config.verbose) {
-      log(this.config.logger, "statok: client version %s", version());
+      log(this.config.logger, "prostometrics: client version %s", version());
     }
     this.timer = setInterval(() => {
       void this.flushDue(false);
@@ -108,7 +106,7 @@ export class Client {
     if (!this.allowValue(metric)) {
       return;
     }
-    this.enqueue("value", metric, value, [...labels, label(META_LABEL_FILL_MODE, META_FILL_MODE_CARRY)]);
+    this.enqueue("value_sparse", metric, value, labels);
   }
 
   ValueSparse(metric: string, value: number, ...labels: string[]): void {
@@ -155,7 +153,7 @@ export class Client {
       }
       const normalizedLabels = normalizeLabels(labels);
       if (hasWorkloadLabel(normalizedLabels)) {
-        log(this.config.logger, "statok: workload label is reserved; drop metric %s", metric);
+        log(this.config.logger, "prostometrics: workload label is reserved; drop metric %s", metric);
         return;
       }
       const event: Event = {
@@ -281,7 +279,7 @@ export class Client {
       payload.batchID = this.nextBatchID();
     }
     if (this.config.verbose && !fromRetry) {
-      log(this.config.logger, "statok: flushing %s events", payload.counters.length + payload.values.length + payload.uniques.length);
+      log(this.config.logger, "prostometrics: flushing %s events", payload.counters.length + payload.values.length + payload.uniques.length);
     }
     if (this.deferForClientBackoff(payload, attempt)) {
       return;
@@ -292,7 +290,7 @@ export class Client {
     } catch (err) {
       if (isStopIngestError(err)) {
         this.stopSending = true;
-        log(this.config.logger, "statok: ingest disabled after non-retryable transport response: %s", String(err));
+        log(this.config.logger, "prostometrics: ingest disabled after non-retryable transport response: %s", String(err));
         return;
       }
       if (this.shouldRetryTransport(err)) {
@@ -301,7 +299,7 @@ export class Client {
           return;
         }
       }
-      log(this.config.logger, "statok: flush failed: %s; %s", String(err), this.flushFailureDetails(payload));
+      log(this.config.logger, "prostometrics: flush failed: %s; %s", String(err), this.flushFailureDetails(payload));
     }
   }
 
@@ -309,7 +307,7 @@ export class Client {
     if (this.nextSendAttempt === 0 || Date.now() >= this.nextSendAttempt) {
       return false;
     }
-    this.enqueueRetryAt(payload, Math.max(0, attempt - 1), this.nextSendAttempt, new Error("statok: transient ingest backoff active"));
+    this.enqueueRetryAt(payload, Math.max(0, attempt - 1), this.nextSendAttempt, new Error("prostometrics: transient ingest backoff active"));
     return true;
   }
 
@@ -329,11 +327,11 @@ export class Client {
 
   private enqueueRetryAt(payload: Payload, attempts: number, nextAttempt: number, err: unknown): boolean {
     if (attempts >= DEFAULT_RETRY_MAX_ATTEMPTS) {
-      log(this.config.logger, "statok: retry budget exhausted for batchId=%s attempts=%s; %s", payload.batchID ?? "", attempts, String(err));
+      log(this.config.logger, "prostometrics: retry budget exhausted for batchId=%s attempts=%s; %s", payload.batchID ?? "", attempts, String(err));
       return false;
     }
     if (this.retryQueue.length >= DEFAULT_RETRY_QUEUE_SIZE) {
-      log(this.config.logger, "statok: retry queue full, dropping batchId=%s pending=%s; %s", payload.batchID ?? "", this.retryQueue.length, String(err));
+      log(this.config.logger, "prostometrics: retry queue full, dropping batchId=%s pending=%s; %s", payload.batchID ?? "", this.retryQueue.length, String(err));
       return false;
     }
     this.retryQueue.push({ payload, attempts, nextAttempt });
@@ -405,7 +403,7 @@ function jitter(windowMs: number): number {
 }
 
 export function version(): string {
-  return "0.1.0";
+  return "0.2.0";
 }
 
 let defaultClient: Client | undefined;

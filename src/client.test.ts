@@ -100,7 +100,7 @@ test("shared HTTPTransport keeps per-client workload", async () => {
     apiKey: "1_secret",
     fetch: async (_input, init) => {
       const headers = new Headers(init?.headers);
-      gotWorkloads.push(headers.get("X-Statok-Workload") ?? "");
+      gotWorkloads.push(headers.get("X-PM-Workload") ?? "");
       return new Response("", { status: 202 });
     },
   });
@@ -154,4 +154,15 @@ test("client skips sparse values before queueing when the limiter rejects", asyn
   client.valueSparse("load", 1, "host=example");
   assert.equal(internals.queue.length, 0);
   await client.close();
+});
+
+test("client marks sparse values without adding a synthetic label", async () => {
+  const transport = new MemoryTransport();
+  const client = new Client("api", { transport, logger: { printf() {} } });
+
+  client.valueSparse("capacity_kb", 1024, "mount=/");
+  await client.close();
+
+  assert.equal(transport.batches[0]!.values[0]!.sparse, true);
+  assert.deepEqual(transport.batches[0]!.values[0]!.labels, ["mount=/"]);
 });

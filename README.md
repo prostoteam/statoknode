@@ -1,8 +1,6 @@
-# Statok Node Client
+# Prostometrics Node Client
 
-Lightweight, non-blocking Node.js client for emitting Statok metrics from services and jobs.
-
-This package is a TypeScript port of the core Statok Go client.
+Lightweight, non-blocking Node.js client for emitting Prostometrics metrics from services and jobs.
 
 ## Install
 
@@ -16,7 +14,7 @@ npm install @prostoteam/statoknode
 import { init, count, countUnique, total, value, valueSparse, label } from "@prostoteam/statoknode";
 
 const client = init("payments-api", {
-  apiKey: "your-statok-api-key",
+  apiKey: "your-prostometrics-api-key",
 });
 
 count("requests", 1, "service=api", label("method", "GET"));
@@ -39,6 +37,7 @@ await client.close();
 - Timers are `unref()`ed so the client does not keep a Node process alive by itself.
 - Transport failures are isolated to the background worker and logged through the configured logger.
 - `401`, `unauthorized`, and `unsupported_protocol_version` stop further sends for the current client instance.
+- HTTP transport uses protocol v5, `X-PM-*` headers, and a dedicated `s` event for sparse values.
 
 ## API
 
@@ -63,12 +62,20 @@ Package-level helpers (`count`, `countUnique`, `total`, `value`, `valueSparse`) 
 
 ```ts
 type Config = {
+  endpoint?: string;
   apiKey?: string;
   transport?: Transport;
   logger?: { printf?: (format: string, ...args: unknown[]) => void };
+  verbose?: boolean;
+  headers?: Record<string, string | readonly string[]>;
+  fetch?: typeof globalThis.fetch;
 };
 ```
 
+The default endpoint is `https://prostometrics.ru/api/i/batch`. HTTP transport requires an API key and sends the
+workload through `X-PM-Workload`.
+
+`valueSparse` sends a protocol-v5 sparse event. It does not add a synthetic metric label.
 
 ## Development
 

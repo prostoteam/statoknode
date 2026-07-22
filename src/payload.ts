@@ -1,4 +1,4 @@
-export type MetricType = "counter" | "value" | "total" | "unique";
+export type MetricType = "counter" | "value" | "value_sparse" | "total" | "unique";
 
 export interface Event {
   readonly type: MetricType;
@@ -26,6 +26,7 @@ export interface CounterEvent {
 export interface ValueEvent {
   metric: string;
   value: number;
+  sparse: boolean;
   labels: string[];
   timestamp: number;
 }

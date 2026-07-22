@@ -1,41 +1,41 @@
-export class StatokError extends Error {
+export class ProstometricsError extends Error {
   constructor(message: string) {
     super(message);
     this.name = new.target.name;
   }
 }
 
-export class NoTransportError extends StatokError {
+export class NoTransportError extends ProstometricsError {
   constructor() {
-    super("statok: no transport configured");
+    super("prostometrics: no transport configured");
   }
 }
 
-export class ClientClosedError extends StatokError {
+export class ClientClosedError extends ProstometricsError {
   constructor() {
-    super("statok: client closed");
+    super("prostometrics: client closed");
   }
 }
 
-export class InvalidWorkloadError extends StatokError {
+export class InvalidWorkloadError extends ProstometricsError {
   constructor() {
-    super("statok: invalid workload");
+    super("prostometrics: invalid workload");
   }
 }
 
-export class MissingAPIKeyError extends StatokError {
+export class MissingAPIKeyError extends ProstometricsError {
   constructor() {
-    super("statok: API key is required for HTTP transport");
+    super("prostometrics: API key is required for HTTP transport");
   }
 }
 
-export class APIKeyAuthorizationConflictError extends StatokError {
+export class APIKeyAuthorizationConflictError extends ProstometricsError {
   constructor() {
-    super("statok: API key conflicts with custom Authorization header");
+    super("prostometrics: API key conflicts with custom Authorization header");
   }
 }
 
-export class StopIngestError extends StatokError {
+export class StopIngestError extends ProstometricsError {
   readonly code?: number;
   readonly cause?: unknown;
 
@@ -73,7 +73,7 @@ export interface HTTPTransportErrorOptions {
   eventLines?: number;
 }
 
-export class HTTPTransportError extends StatokError {
+export class HTTPTransportError extends ProstometricsError {
   readonly method: string;
   readonly endpoint: string;
   readonly batchID: string;

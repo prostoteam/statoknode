@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { DEFAULT_MAX_DICTIONARY_SERIES } from "./constants.js";
 import type { Payload } from "./payload.js";
 import { payloadIsEmpty } from "./payload.js";
@@ -13,7 +14,7 @@ export interface DictionaryState {
 
 export function newDictionaryState(): DictionaryState {
   return {
-    sessionID: `${Date.now()}${process.hrtime.bigint()}`,
+    sessionID: randomBytes(16).toString("hex"),
     revision: 0,
     seriesMap: new Map(),
     series: [],
@@ -24,13 +25,13 @@ export function shouldResetDictionary(state: DictionaryState | undefined): boole
   return state === undefined || state.series.length >= DEFAULT_MAX_DICTIONARY_SERIES;
 }
 
-export function encodeLinePayloadV4(payload: Payload | undefined, state: DictionaryState, forceDefinitions = false): Buffer {
+export function encodeLinePayloadV5(payload: Payload | undefined, state: DictionaryState, forceDefinitions = false): Buffer {
   if (payloadIsEmpty(payload)) {
     return Buffer.alloc(0);
   }
 
   type EncodedEvent = {
-    metricType: "c" | "v" | "u";
+    metricType: "c" | "v" | "s" | "u";
     seriesID: number;
     value: number | string;
     timestamp: number;
@@ -64,7 +65,7 @@ export function encodeLinePayloadV4(payload: Payload | undefined, state: Diction
   }
   for (const value of payload!.values) {
     events.push({
-      metricType: "v",
+      metricType: value.sparse ? "s" : "v",
       seriesID: getSeriesID(value.metric, value.labels),
       value: value.value,
       timestamp: value.timestamp,
@@ -83,7 +84,7 @@ export function encodeLinePayloadV4(payload: Payload | undefined, state: Diction
     state.revision += 1;
   }
 
-  const lines: string[] = [`H|4|s|${state.sessionID}|${state.revision}`];
+  const lines: string[] = [`H|5|s|${state.sessionID}|${state.revision}`];
   if (forceDefinitions) {
     for (let id = 0; id < state.series.length; id += 1) {
       lines.push(seriesDefinitionLine(id, state.series[id]!));
@@ -133,7 +134,7 @@ export interface LinePayloadDiagnostics {
   eventLines: number;
 }
 
-export function analyzeLinePayloadV4(body: Buffer, state: DictionaryState | undefined): LinePayloadDiagnostics {
+export function analyzeLinePayloadV5(body: Buffer, state: DictionaryState | undefined): LinePayloadDiagnostics {
   const diagnostics: LinePayloadDiagnostics = {
     dictionarySession: "",
     dictionaryRevision: 0,

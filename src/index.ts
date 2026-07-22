@@ -4,5 +4,5 @@ export type { Config } from "./config.js";
 export { Label, label } from "./labels.js";
 export { HTTPTransport } from "./transport.js";
 export type { Logger, Transport, TransportSendOptions } from "./transport.js";
-export { HTTPTransportError, StopIngestError, isStopIngestError } from "./errors.js";
+export { HTTPTransportError, ProstometricsError, StopIngestError, isStopIngestError } from "./errors.js";
 export type { CounterEvent, Payload, UniqueEvent, ValueEvent } from "./payload.js";

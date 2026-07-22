@@ -14,15 +14,15 @@ const payload: Payload = {
   uniques: [],
 };
 
-test("HTTPTransport sets auth, workload, batch headers and v4 body", async () => {
+test("HTTPTransport sets auth, workload, batch headers and v5 body", async () => {
   let body = "";
   let authorization = "";
   let workload = "";
   let batchID = "";
   const server = createServer((req, res) => {
     authorization = req.headers.authorization ?? "";
-    workload = String(req.headers["x-statok-workload"] ?? "");
-    batchID = String(req.headers["x-statok-batch-id"] ?? "");
+    workload = String(req.headers["x-pm-workload"] ?? "");
+    batchID = String(req.headers["x-pm-batch-id"] ?? "");
     req.setEncoding("utf8");
     req.on("data", (chunk) => {
       body += chunk;
@@ -43,7 +43,7 @@ test("HTTPTransport sets auth, workload, batch headers and v4 body", async () =>
     assert.equal(authorization, "123_secret-token");
     assert.equal(workload, "api-a");
     assert.equal(batchID, "batch-123");
-    assert.match(body, /^H\|4\|s\|/);
+    assert.match(body, /^H\|5\|s\|/);
     assert.match(body, /\nS\|0\|requests\|env=test\n/);
     assert.match(body, /\nc\|0\|1\|1730000000\n/);
   } finally {

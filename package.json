@@ -1,7 +1,7 @@
 {
   "name": "@prostoteam/statoknode",
-  "version": "0.1.2",
-  "description": "Lightweight, non-blocking Node.js client for emitting Statok metrics.",
+  "version": "0.2.0",
+  "description": "Lightweight, non-blocking Node.js client for emitting Prostometrics metrics.",
   "type": "module",
   "main": "./dist-cjs/index.js",
   "module": "./dist/index.js",
@@ -21,13 +21,14 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && node scripts/write-cjs-package.cjs",
+    "clean": "node -e \"const fs=require('node:fs'); for (const path of ['dist', 'dist-cjs']) fs.rmSync(path, { recursive: true, force: true })\"",
+    "build": "npm run clean && tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && node scripts/write-cjs-package.cjs",
     "lint": "tsc --noEmit -p tsconfig.json",
     "test": "npm run build && node --test dist/*.test.js",
     "prepublishOnly": "npm test"
   },
   "keywords": [
-    "statok",
+    "prostometrics",
     "metrics",
     "observability"
   ],

@@ -1,14 +1,17 @@
 import {
+  ACCEPTED_HEADER_NAME,
   BATCH_ID_HEADER_NAME,
+  DROPPED_HEADER_NAME,
   DEFAULT_STOP_RESPONSE_CODES,
   DEFAULT_STOP_STATUS_CODE,
   DEFAULT_FLUSH_TIMEOUT_MS,
+  REJECTED_HEADER_NAME,
   WORKLOAD_HEADER_NAME,
 } from "./constants.js";
 import { HTTPTransportError, StopIngestError } from "./errors.js";
 import type { Payload } from "./payload.js";
 import { payloadIsEmpty } from "./payload.js";
-import { analyzeLinePayloadV4, encodeLinePayloadV4, newDictionaryState, shouldResetDictionary } from "./dictionary.js";
+import { analyzeLinePayloadV5, encodeLinePayloadV5, newDictionaryState, shouldResetDictionary } from "./dictionary.js";
 import type { DictionaryState } from "./dictionary.js";
 import { validateWorkload } from "./workload.js";
 
@@ -72,7 +75,7 @@ export class HTTPTransport implements Transport {
 
   async send(payload: Payload, options: TransportSendOptions = {}): Promise<void> {
     if (this.endpoint === "") {
-      throw new Error("statok: HTTP endpoint is empty");
+      throw new Error("prostometrics: HTTP endpoint is empty");
     }
     const workload = options.workload ?? this.workload;
     validateWorkload(workload);
@@ -80,14 +83,14 @@ export class HTTPTransport implements Transport {
       return;
     }
     if (typeof this.fetchImpl !== "function") {
-      throw new Error("statok: fetch is not available");
+      throw new Error("prostometrics: fetch is not available");
     }
 
     if (shouldResetDictionary(this.dict)) {
       this.dict = newDictionaryState();
     }
 
-    const body = encodeLinePayloadV4(payload, this.dict!, false);
+    const body = encodeLinePayloadV5(payload, this.dict!, false);
     if (body.length === 0) {
       return;
     }
@@ -101,9 +104,9 @@ export class HTTPTransport implements Transport {
         throw err;
       }
       if (err instanceof HTTPTransportError && err.statusCode === 409 && err.responseCode === "unknown_series_dictionary") {
-        log(this.logger, "statok: ingester dictionary miss, resetting local dictionary and retrying");
+        log(this.logger, "prostometrics: ingester dictionary miss, resetting local dictionary and retrying");
         this.dict = newDictionaryState();
-        const resyncBody = encodeLinePayloadV4(payload, this.dict, false);
+        const resyncBody = encodeLinePayloadV5(payload, this.dict, false);
         try {
           await this.sendBody(resyncBody, payload.batchID ?? "", workload, options.signal);
           return;
@@ -160,16 +163,16 @@ export class HTTPTransport implements Transport {
       const result: SendResult = {
         statusCode: response.status,
         responseCode: "",
-        accepted: parseIngestCountHeader(response.headers.get("X-Statok-Accepted")),
-        dropped: parseIngestCountHeader(response.headers.get("X-Statok-Dropped")),
-        rejected: parseIngestCountHeader(response.headers.get("X-Statok-Rejected")),
+        accepted: parseIngestCountHeader(response.headers.get(ACCEPTED_HEADER_NAME)),
+        dropped: parseIngestCountHeader(response.headers.get(DROPPED_HEADER_NAME)),
+        rejected: parseIngestCountHeader(response.headers.get(REJECTED_HEADER_NAME)),
       };
 
       if (response.status >= 200 && response.status < 300) {
         if (result.dropped > 0 || result.rejected > 0) {
           log(
             this.logger,
-            "statok: ingest accepted partial batch batchId=%s accepted=%s dropped=%s rejected=%s endpoint=%s",
+            "prostometrics: ingest accepted partial batch batchId=%s accepted=%s dropped=%s rejected=%s endpoint=%s",
             batchID,
             Math.max(result.accepted, 0),
             Math.max(result.dropped, 0),
@@ -182,7 +185,7 @@ export class HTTPTransport implements Transport {
 
       const detail = compactErrorBody(await readErrorText(response));
       result.responseCode = extractResponseCode(detail);
-      const diagnostics = analyzeLinePayloadV4(body, this.dict);
+      const diagnostics = analyzeLinePayloadV5(body, this.dict);
       const transportError = new HTTPTransportError({
         endpoint: this.endpoint,
         batchID,
@@ -202,7 +205,7 @@ export class HTTPTransport implements Transport {
       });
 
       if (this.shouldStopOnStatus(response.status) || this.shouldStopOnResponseCode(result.responseCode)) {
-        throw new StopIngestError(`statok: stop ingesting after HTTP ${response.status}`, {
+        throw new StopIngestError(`prostometrics: stop ingesting after HTTP ${response.status}`, {
           code: response.status,
           cause: transportError,
         });
